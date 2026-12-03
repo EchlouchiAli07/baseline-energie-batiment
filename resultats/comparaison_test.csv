@@ -1,0 +1,11 @@
+,MAE test global,MAE heures normales,CV(RMSE) % normales,NMBE % normales,MAE > 39.9 °C,biais > 39.9 °C (réel − prédit)
+Gradient boosting (notebook principal),6.602,4.868,9.777,-1.465,45.988,43.002
+Gradient boosting + variables enrichies,6.261,4.66,9.516,-1.415,38.608,33.418
+Forêt aléatoire,6.062,4.408,8.555,-1.219,37.821,33.281
+LightGBM (Optuna),6.096,4.427,8.889,-1.366,41.657,36.689
+XGBoost (Optuna),6.138,4.543,9.226,-1.434,42.694,38.156
+Réseau de neurones (moyenne de 5),6.079,4.439,8.54,-1.803,28.566,13.048
+Régression physique enrichie,6.554,5.086,9.685,-0.995,23.435,0.136
+Hybride : physique + LightGBM,6.0,4.432,8.876,-1.476,19.764,-10.175
+Ensemble A : hybride + réseaux,5.969,4.376,8.563,-1.639,21.821,1.436
+Ensemble B : hybride + réseaux + LightGBM,5.906,4.339,8.551,-1.548,25.378,13.187
