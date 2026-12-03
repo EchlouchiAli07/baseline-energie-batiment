@@ -6,42 +6,53 @@ Le modèle estime **combien un immeuble de bureaux devrait consommer**, heure pa
 
 ## Résultats clés
 
+**Notebook principal** (validation croisée temporelle) :
+
 | | Erreur moyenne (MAE) | Biais (NMBE) | Seuils ASHRAE G14 horaires |
 |---|---|---|---|
 | Profil moyen (référence naïve) | 17,7 kWh/h | −3,5 % | non respectés |
 | Régression degrés-heures (référence physique) | 9,1 kWh/h | −0,9 % | respectés |
-| **Gradient boosting (retenu)** | **4,8 kWh/h** | **−0,3 %** | **respectés** |
+| Gradient boosting | 4,8 kWh/h | −0,3 % | respectés |
 
-*Validation croisée temporelle. Consommation moyenne ≈ 79 kWh/h.*
+*Consommation moyenne ≈ 79 kWh/h.*
 
-Sur les six mois de test, **hors périodes anormales**, l'erreur reste du même ordre : 4,9 kWh/h, soit un CV(RMSE) de 9,8 % pour un seuil de 30 % et un biais de −1,5 %. Le modèle généralise donc à une période qu'il n'a jamais vue.
+**Modèles avancés** (test sur 6 mois jamais vus, heures normales) :
 
-**Robustesse.** On a régénéré 5 autres jeux de données avec des graines aléatoires différentes et rejoué le même pipeline. Le gradient boosting y obtient 4,7 ± 0,1 kWh/h sur les heures normales, le classement des trois modèles est le même à chaque fois, et les deux pannes sont toujours détectées. Les résultats ne dépendent donc pas d'un tirage favorable.
+| | Erreur moyenne (MAE) | Au-delà de 40 °C | Alertes à tort |
+|---|---|---|---|
+| Gradient boosting (notebook principal) | 4,87 kWh/h | sous-estime de 43 kWh/h | 3 jours |
+| **Modèle hybride physique + boosting (retenu)** | **4,43 kWh/h** | **surestime de 10 kWh/h** | **aucune** |
+| *Plancher : modèle parfait, sans bruit de mesure* | *4,10 kWh/h* | | |
+
+Le modèle hybride réduit l'erreur de 9 %. L'écart est **statistiquement significatif** (intervalle de confiance par bootstrap) et se retrouve sur **5 autres jeux de données** générés avec d'autres graines. Il comble plus de la moitié de l'écart entre la référence et le plancher d'erreur : la marge restante est faible, car une grande partie de l'erreur vient du bruit de mesure et d'effets qu'aucun capteur ne voit.
 
 ## Ce que le modèle permet de faire concrètement
 
-1. **Surveiller le bâtiment au quotidien.** Deux indicateurs (écart journalier et écart de consommation de nuit) ont signalé les trois épisodes anormaux de 2025, avec seulement **2 fausses alertes sur 160 jours normaux** du test :
-   - une **panne de climatisation**, rendement dégradé pendant 12 jours, signalée dès le premier jour ;
-   - une **erreur de programmation horaire**, chauffage actif la nuit pendant 5 jours, signalée dès le premier jour ;
-   - une **canicule** hors normes, qui est une limite du modèle et non une panne du bâtiment.
+1. **Surveiller le bâtiment au quotidien.** Deux indicateurs (écart journalier et écart de consommation de nuit) signalent les pannes de 2025. La règle n'utilise que le passé : elle peut tourner en temps réel.
+   - une **panne de climatisation**, rendement dégradé pendant 12 jours, signalée à la fin du 2e jour ;
+   - une **erreur de programmation horaire**, chauffage actif la nuit pendant 5 jours, signalée à la fin du 2e jour ;
+   - avec le modèle hybride, **aucune alerte à tort** : ni sur les 160 jours normaux, ni pendant la canicule, où le bâtiment fonctionnait normalement. Le gradient boosting du notebook principal comptait 3 jours d'alerte à tort (2 pendant la canicule, 1 jour normal).
 2. **Orienter le diagnostic.** La forme de l'écart indique où chercher :
    - un écart la nuit pointe vers la programmation horaire ;
    - un écart proportionnel à la chaleur pointe vers le rendement de la clim ;
    - un écart pendant une panne de capteur signale une donnée douteuse.
 3. **Mesurer des économies.** Après une action (rénovation, nouvelle programmation), on compare la consommation réelle à ce que le modèle prévoit pour le bâtiment « d'avant ». Le faible biais rend cette comparaison fiable sur des cumuls mensuels.
+4. **Expliquer le bâtiment.** La partie physique du modèle hybride se lit en kWh : environ 10 kWh par degré de chauffage, 11 kWh par degré de climatisation, et davantage aux fortes chaleurs, quand la clim perd du rendement. Un gestionnaire peut discuter chaque chiffre.
+5. **Démarrer vite sur un nouveau bâtiment.** Avec 6 mois d'historique, le modèle hybride est déjà plus précis que le gradient boosting avec 18 mois.
 
 ## Ses limites
 
-- **Pas d'extrapolation.** Au-delà de 40 °C, température jamais vue à l'apprentissage, le modèle sous-estime fortement, d'environ 43 kWh/h. Près de cette limite, il devient instable, car il dispose de trop peu d'exemples. Il ne doit pas servir à simuler des étés plus chauds que l'historique.
-- **Dépendance aux capteurs.** L'occupation est la variable la plus importante, donc une erreur de comptage des badges se répercute directement. Les coupures de la sonde de température (jusqu'à 2 jours) sont bien compensées par l'imputation « même heure la veille » ; au-delà, il faut une source météo externe.
+- **Extrapolation améliorée, pas parfaite.** Au-delà de 40 °C, température jamais vue à l'apprentissage, le gradient boosting plafonne et sous-estime d'environ 43 kWh/h. Le modèle hybride suit la tendance physique, mais garde une erreur moyenne d'environ 20 kWh/h. Il faut signaler les alertes « hors domaine » quand la température sort de la plage connue.
+- **Dépendance aux capteurs.** L'occupation est la variable la plus importante : une erreur de comptage des badges se répercute directement. Les coupures de la sonde de température (jusqu'à 2 jours) sont bien compensées par l'imputation « même heure la veille » ; au-delà, il faut une source météo externe.
+- **Programmation supposée connue.** Le modèle hybride utilise les horaires théoriques du chauffage et de la clim, paramétrés dans la GTB. Sur un vrai bâtiment, il faut les obtenir auprès de l'exploitant.
 - **Historique supposé sain.** Si une panne était présente dans les données d'apprentissage sans être repérée, le modèle la considérerait comme normale.
-- **Régimes rares peu évalués.** Avec 2 ans de données, le Ramadan n'apparaît pas dans la période de test : sa précision n'est pas mesurée.
+- **Régimes rares peu évalués.** Le Ramadan est absent de la période de test. Il est bien prédit sur la période de validation (mars 2025), mais sur un seul mois.
 - **Données simulées.** Les relations suivent un modèle physique simplifié (voir le README). Sur un vrai bâtiment, il faudrait d'autres variables (humidité, consignes réelles, sous-comptages) et un nettoyage plus lourd.
 - **Pas de prévision de demain.** Le modèle utilise l'occupation et la météo *mesurées*. Pour prévoir la consommation du lendemain, il faudrait les prévoir elles aussi, avec une erreur plus grande.
 
 ## Pistes d'amélioration
 
-1. **Modèle hybride** : une régression physique, avec un terme de rendement de la clim, porte la tendance et l'extrapolation ; le boosting apprend seulement le résidu.
-2. **Contrôle du domaine de validité** : chaque alerte est qualifiée de « hors domaine » quand la température sort de la plage d'apprentissage.
-3. **Intervalles de prédiction** (régression quantile) plutôt qu'un seuil fixe, pour adapter la tolérance aux heures plus incertaines.
-4. **Ré-entraînement glissant** sur les 12 à 24 derniers mois, en excluant les périodes signalées comme anormales.
+1. **Contrôle du domaine de validité** : chaque alerte est qualifiée de « hors domaine » quand la température sort de la plage d'apprentissage.
+2. **Intervalles de prédiction** (régression quantile, prédiction conforme) plutôt qu'un seuil fixe, pour adapter la tolérance aux heures plus incertaines.
+3. **Ré-entraînement glissant** sur les 12 à 24 derniers mois, en excluant les périodes signalées comme anormales.
+4. **Validation sur un vrai bâtiment**, par exemple avec les données publiques *Building Data Genome 2*.

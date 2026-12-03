@@ -2,42 +2,78 @@
 
 Exercice technique Machine Learning, Luseo Group · Ali Echlouchi
 
-Prédire la consommation électrique **horaire** d'un immeuble de bureaux à Fès, à partir de la météo, de l'occupation et du calendrier. On analyse ensuite les erreurs du modèle et on l'utilise pour **détecter des dérives** (pannes, erreurs de programmation).
+Prédire la consommation électrique **horaire** d'un immeuble de bureaux à Fès, à partir de la météo, de l'occupation et du calendrier. On analyse ensuite les erreurs du modèle et on l'utilise pour **détecter des dérives** (pannes, erreurs de programmation). Un second notebook compare des **modèles avancés** avec le même protocole.
+
+## Résultats en bref
+
+Test sur les 6 derniers mois (juillet → décembre 2025), utilisé une seule fois. Consommation moyenne ≈ 79 kWh/h.
+
+| Modèle | MAE heures normales (kWh/h) | Biais au-delà de 40 °C (kWh/h) | Jours d'alerte à tort |
+|---|---|---|---|
+| Profil moyen (référence naïve) | 22,1 (test global) | – | – |
+| Régression degrés-heures (référence physique) | 10,8 (test global) | +92,8 | – |
+| Gradient boosting (notebook principal) | 4,87 | +43,0 | 3 (dont 2 dus à la canicule) |
+| LightGBM réglé par Optuna | 4,43 | +36,7 | 2 (canicule) |
+| **Hybride physique + LightGBM (retenu)** | **4,43** | **−10,2** | **0** |
+| Ensemble : hybride + 5 réseaux de neurones | 4,38 | +1,4 | 0 |
+| *Plancher théorique (oracle sans bruit)* | *4,10* | | |
+
+- Les modèles avancés battent la référence de façon **significative** (bootstrap par journées), et le gain se confirme sur **5 autres jeux de données**.
+- Le modèle **hybride** corrige la principale limite du gradient boosting, qui **plafonne** aux températures jamais vues : la canicule ne déclenche plus de fausse alerte.
+- La panne de climatisation et l'erreur de programmation sont détectées à la fin de leur 2e jour, avec une règle qui n'utilise que le passé.
 
 ## Contenu
 
 | Fichier | Rôle |
 |---|---|
-| `notebook.ipynb` | Le notebook complet, exécuté : problème, exploration, modèles, validation, analyse des erreurs |
+| `notebook.ipynb` | Notebook principal, exécuté : problème, nettoyage, exploration, 3 modèles, validation, analyse des erreurs, détection de dérives, robustesse |
+| `notebook_modeles_avances.ipynb` | Modèles avancés, exécuté : plancher d'erreur, variables physiques, forêt aléatoire, LightGBM et XGBoost (Optuna), réseau de neurones, modèle hybride, ensembles, tests statistiques |
+| `CONCLUSION.md` | Page de conclusion : usages concrets et limites, pour un lecteur non technique |
+| `energie/` | Code partagé par les deux notebooks (données, variables, évaluation, modèles, détection) |
+| `tests/` | Tests automatiques (`pytest`), dont l'absence de fuite d'information du futur |
 | `generate_data.py` | Script de génération des données simulées |
-| `CONCLUSION.md` | Page de conclusion : usages concrets et limites |
 | `data/building_energy.csv` | Données « vues par l'exploitant », avec défauts de capteurs |
-| `data/ground_truth.csv` | Vérité cachée, utilisée **uniquement** pour vérifier l'analyse des erreurs |
+| `data/ground_truth.csv` | Vérité cachée, utilisée **uniquement** pour vérifier, jamais pour apprendre |
+| `resultats/` | Hyperparamètres trouvés par Optuna et tableaux de comparaison |
 | `requirements.txt` | Dépendances |
 
 ## Lancer le projet
 
 ```bash
+python -m venv .venv
+.venv\Scripts\activate            # Windows (Linux, macOS : source .venv/bin/activate)
 pip install -r requirements.txt
-python generate_data.py          # régénère data/ (graine 42 par défaut)
-jupyter notebook notebook.ipynb  # ou : jupyter nbconvert --to notebook --execute notebook.ipynb
+
+python generate_data.py           # régénère data/ (graine 42 par défaut ; les CSV fournis sont identiques)
+pytest                            # 21 tests, environ 10 s
+jupyter notebook                  # ouvrir notebook.ipynb, puis notebook_modeles_avances.ipynb
 ```
 
-Options du générateur : `--seed`, `--bruit` (bruit de mesure relatif), `--sans-anomalies` (jeu propre, pour tester le pipeline). L'exécution complète du notebook prend moins d'une minute.
+Options du générateur : `--seed`, `--bruit` (bruit de mesure relatif), `--sans-anomalies` (jeu propre, pour tester le pipeline).
 
-## Démarche en bref
+Durée d'exécution : environ 1 minute pour le notebook principal ; environ 10 minutes pour le notebook des modèles avancés (6 minutes avec `REGLER = False`, qui relit les hyperparamètres de `resultats/hyperparametres.json` au lieu de relancer Optuna).
+
+## Démarche du notebook principal
 
 1. **Problème** : modèle de référence (« baseline énergétique », approche IPMVP / ASHRAE Guideline 14). Il **n'utilise pas** la consommation passée comme variable, sinon il suivrait les dérives au lieu de les révéler.
 2. **Nettoyage** : règle physique pour les pertes de communication du compteur (0 kWh puis rattrapage cumulé). Pour la température, imputation **causale** par la valeur de la veille à la même heure, choisie après comparaison sur des coupures simulées.
 3. **Modèles** :
    - profil moyen (référence naïve) ;
    - régression linéaire degrés-heures (référence physique, températures d'équilibre estimées sur les données) ;
-   - gradient boosting d'arbres (modèle retenu).
+   - gradient boosting d'arbres.
 4. **Métrique** : MAE en kWh (unité métier). Métriques secondaires : CV(RMSE) et NMBE, avec les seuils ASHRAE. La MAPE est écartée.
-5. **Validation** : découpage **chronologique**. Validation croisée à fenêtre croissante (≥ 12 mois d'apprentissage par pli), puis test final sur les 6 derniers mois, utilisé une seule fois. Une démonstration compare avec un KFold mélangé, qui donne un score plus optimiste.
-6. **Analyse des erreurs** : épisodes anormaux, limites d'extrapolation, effet des pannes de capteurs, erreurs par heure, par type de jour et par température.
-7. **Usage** : détection de dérives par deux indicateurs (écart journalier et talon de nuit), avec seuils calibrés sur la validation.
+5. **Validation** : découpage **chronologique**. Validation croisée à fenêtre croissante (≥ 12 mois d'apprentissage par pli), puis test final sur les 6 derniers mois, utilisé une seule fois. Une démonstration montre qu'un KFold mélangé donne un score environ 7 % trop flatteur, sur les mêmes heures.
+6. **Analyse des erreurs** : épisodes anormaux, limites d'extrapolation, effet des pannes de capteurs, erreurs par heure, par type de jour (dont le Ramadan, mesuré sur la validation) et par température.
+7. **Usage** : détection de dérives par deux indicateurs (écart journalier et talon de nuit), avec des seuils robustes calibrés sur la validation et une règle de persistance **causale** (alerte si le seuil est dépassé le jour J et le jour J−1).
 8. **Robustesse** : le pipeline complet est rejoué sur 5 autres jeux générés avec d'autres graines. Le classement des modèles, la précision et la détection restent stables.
+
+## Démarche du notebook des modèles avancés
+
+1. **Plancher d'erreur** : un « oracle » (vraies équations, sans bruit) mesure l'erreur irréductible, soit environ 3,95 kWh/h en validation. La référence n'en est qu'à 0,85 kWh/h : les gains possibles sont réels mais limités.
+2. **Variables physiques enrichies** : inertie thermique (constante de temps choisie par validation), degrés-heures, courbure de la clim, programmation théorique du CVC. Une ablation montre que la programmation apporte l'essentiel du gain.
+3. **Modèles** : forêt aléatoire ; LightGBM et XGBoost réglés par **optimisation bayésienne** (Optuna) ; **réseau de neurones** (moyenne de 5 réseaux, car le score dépend de la graine) ; **modèle hybride** (régression physique + LightGBM sur le résidu) ; ensembles.
+4. **Évaluation** : validation temporelle, test unique, intervalles de confiance par **bootstrap par journées**, extrapolation au-delà de 40 °C, effet sur la détection, courbe d'apprentissage, robustesse sur 5 autres jeux.
+5. **Choix** : l'hybride, aussi précis que les meilleurs, interprétable (coefficients en kWh par °C), utilisable avec 6 mois d'historique, et le seul à bien extrapoler parmi les modèles rapides.
 
 ## Hypothèses de génération des données
 
@@ -85,7 +121,7 @@ Toutes les valeurs chiffrées sont dans le dictionnaire `PARAMS` en tête de `ge
 | Pertes de communication du compteur | 10 épisodes de 1 à 6 h | 0 kWh, puis cumul dans l'heure suivante | Règle de nettoyage physique |
 | Panne de climatisation | 14 → 25 juillet 2025 | Consommation de clim ×1,4 | Surconsommation détectée |
 | Dérive de programmation | 17 → 21 novembre 2025 | CVC en mode occupé la nuit | Détectée par le talon de nuit |
-| Canicule | 4 → 10 août 2025 | +6 °C, jusqu'à 44 °C, hors plage d'apprentissage | Limite d'extrapolation |
+| Canicule | 4 → 10 août 2025 | +6 °C, jusqu'à 44 °C, hors plage d'apprentissage | Limite d'extrapolation, corrigée par le modèle hybride |
 
 ### Simplifications assumées
 
@@ -96,4 +132,4 @@ Toutes les valeurs chiffrées sont dans le dictionnaire `PARAMS` en tête de `ge
 
 ## Environnement testé
 
-Python 3.12 et 3.13 ; pandas 2.2 à 3.0 ; scikit-learn 1.5 à 1.9. Les résultats sont identiques aux arrondis près.
+Python 3.13 ; pandas 3.0 ; scikit-learn 1.9 ; LightGBM 4.7 ; XGBoost 3.4 ; Optuna 5.1. Sur une autre machine, les résultats des modèles avancés peuvent différer légèrement (calcul parallèle), sans changer les conclusions.

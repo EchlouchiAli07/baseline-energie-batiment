@@ -1,3 +1,9 @@
 .venv/
 __pycache__/
 .ipynb_checkpoints/
+.pytest_cache/
+
+# Documents personnels et exports, non versionnés
+fiche_conclusion.pdf
+*_apercu.html
+sauvegarde_*.zip
