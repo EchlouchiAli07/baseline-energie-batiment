@@ -1,1 +1,99 @@
-# baseline-energie-batiment
+# Modèle de référence de la consommation énergétique d'un bâtiment
+
+Exercice technique Machine Learning, Luseo Group · Ali Echlouchi
+
+Prédire la consommation électrique **horaire** d'un immeuble de bureaux à Fès, à partir de la météo, de l'occupation et du calendrier. On analyse ensuite les erreurs du modèle et on l'utilise pour **détecter des dérives** (pannes, erreurs de programmation).
+
+## Contenu
+
+| Fichier | Rôle |
+|---|---|
+| `notebook.ipynb` | Le notebook complet, exécuté : problème, exploration, modèles, validation, analyse des erreurs |
+| `generate_data.py` | Script de génération des données simulées |
+| `CONCLUSION.md` | Page de conclusion : usages concrets et limites |
+| `data/building_energy.csv` | Données « vues par l'exploitant », avec défauts de capteurs |
+| `data/ground_truth.csv` | Vérité cachée, utilisée **uniquement** pour vérifier l'analyse des erreurs |
+| `requirements.txt` | Dépendances |
+
+## Lancer le projet
+
+```bash
+pip install -r requirements.txt
+python generate_data.py          # régénère data/ (graine 42 par défaut)
+jupyter notebook notebook.ipynb  # ou : jupyter nbconvert --to notebook --execute notebook.ipynb
+```
+
+Options du générateur : `--seed`, `--bruit` (bruit de mesure relatif), `--sans-anomalies` (jeu propre, pour tester le pipeline). L'exécution complète du notebook prend moins d'une minute.
+
+## Démarche en bref
+
+1. **Problème** : modèle de référence (« baseline énergétique », approche IPMVP / ASHRAE Guideline 14). Il **n'utilise pas** la consommation passée comme variable, sinon il suivrait les dérives au lieu de les révéler.
+2. **Nettoyage** : règle physique pour les pertes de communication du compteur (0 kWh puis rattrapage cumulé). Pour la température, imputation **causale** par la valeur de la veille à la même heure, choisie après comparaison sur des coupures simulées.
+3. **Modèles** :
+   - profil moyen (référence naïve) ;
+   - régression linéaire degrés-heures (référence physique, températures d'équilibre estimées sur les données) ;
+   - gradient boosting d'arbres (modèle retenu).
+4. **Métrique** : MAE en kWh (unité métier). Métriques secondaires : CV(RMSE) et NMBE, avec les seuils ASHRAE. La MAPE est écartée.
+5. **Validation** : découpage **chronologique**. Validation croisée à fenêtre croissante (≥ 12 mois d'apprentissage par pli), puis test final sur les 6 derniers mois, utilisé une seule fois. Une démonstration compare avec un KFold mélangé, qui donne un score plus optimiste.
+6. **Analyse des erreurs** : épisodes anormaux, limites d'extrapolation, effet des pannes de capteurs, erreurs par heure, par type de jour et par température.
+7. **Usage** : détection de dérives par deux indicateurs (écart journalier et talon de nuit), avec seuils calibrés sur la validation.
+8. **Robustesse** : le pipeline complet est rejoué sur 5 autres jeux générés avec d'autres graines. Le classement des modèles, la précision et la détection restent stables.
+
+## Hypothèses de génération des données
+
+Toutes les valeurs chiffrées sont dans le dictionnaire `PARAMS` en tête de `generate_data.py` et peuvent être modifiées.
+
+### Variables produites
+
+| Colonne | Unité | Description |
+|---|---|---|
+| `timestamp` | heure locale | du 2024-01-01 00:00 au 2025-12-31 23:00, pas horaire (17 544 lignes) |
+| `temp_ext_c` | °C | température extérieure **mesurée** (avec trous) |
+| `irradiance_wm2` | W/m² | rayonnement solaire global horizontal |
+| `occupancy` | personnes | occupation **mesurée** par badges (erreur de comptage ±6 %), dont 2 agents de sécurité 24h/24 |
+| `is_holiday` | 0/1 | jour férié marocain |
+| `is_ramadan` | 0/1 | période de Ramadan |
+| `energy_kwh` | kWh | consommation électrique de l'heure (**cible**), telle que relevée par le compteur |
+
+### Relations
+
+- **Température** : moyenne annuelle 18,5 °C, saison sinusoïdale d'amplitude 9,5 °C (minimum fin janvier, maximum fin juillet). Cycle jour/nuit avec un pic à 15 h, plus ample l'été (±7,5 °C) que l'hiver (±5 °C). Écart météo persistant AR(1) (φ = 0,98 par heure, écart-type stationnaire ≈ 2 °C).
+- **Rayonnement** : position du soleil à 34° N (déclinaison et angle horaire), multipliée par une nébulosité journalière aléatoire (loi Beta), plus forte en hiver.
+- **Occupation** (220 places) :
+  - profils horaires distincts pour lun-jeu, vendredi (pause de midi plus longue), samedi (matin seulement) ;
+  - dimanche et jours fériés : sécurité seule ;
+  - Ramadan : horaires continus 9 h-15 h ;
+  - août : −40 % (congés) ;
+  - facteur aléatoire par jour (±7 %) et bruit horaire (±5 %) ;
+  - le **capteur** ajoute une erreur de comptage de ±6 % : le modèle reçoit l'occupation mesurée, pas la vraie (fournie dans `ground_truth.csv`).
+- **Programmation du CVC** : mode occupé de 6 h à 19 h en semaine, de 8 h à 16 h pendant le Ramadan et de 8 h à 13 h le samedi. Le reste du temps, mode réduit à 25 %.
+- **Consommation** = charge de base 38 kWh
+  - \+ 0,32 kWh par personne (postes de travail)
+  - \+ éclairage d'appoint quand il fait sombre et que le bâtiment est occupé
+  - \+ chauffage 9 kWh/°C sous 16 °C
+  - \+ climatisation 11 kWh/°C au-dessus de 22 °C
+
+  Le CVC réagit à une température **lissée** (inertie, constante de temps ≈ 6 h) augmentée des apports solaires (1000 W/m² ≈ +3 °C). La climatisation perd 2 % de rendement par degré au-delà de 30 °C, ce qui introduit une non-linéarité.
+- **Bruit de mesure** : 4 % multiplicatif + 1,5 kWh additif, indépendant d'une heure à l'autre.
+- **Effets non mesurés** : écart relatif persistant AR(1) (écart-type 5 %, demi-vie ≈ 23 h). Il représente ce qu'aucun capteur ne voit : équipements ponctuels, fenêtres ouvertes, comportement des occupants. Sur de vraies données, les erreurs d'un modèle de bâtiment sont autocorrélées.
+
+### Cas atypiques injectés
+
+| Cas | Période | Mécanisme | Ce que le notebook doit montrer |
+|---|---|---|---|
+| Coupures de la sonde de température | 12 coupures de 3 à 48 h | `temp_ext_c` manquante | Imputation, et dégradation mesurée pendant les coupures |
+| Pertes de communication du compteur | 10 épisodes de 1 à 6 h | 0 kWh, puis cumul dans l'heure suivante | Règle de nettoyage physique |
+| Panne de climatisation | 14 → 25 juillet 2025 | Consommation de clim ×1,4 | Surconsommation détectée |
+| Dérive de programmation | 17 → 21 novembre 2025 | CVC en mode occupé la nuit | Détectée par le talon de nuit |
+| Canicule | 4 → 10 août 2025 | +6 °C, jusqu'à 44 °C, hors plage d'apprentissage | Limite d'extrapolation |
+
+### Simplifications assumées
+
+- Jours fériés religieux et Ramadan placés à des dates **approximatives** (calendrier lunaire).
+- Une seule zone thermique. Pas d'humidité ni de vent. Consignes de chauffage et de clim fixes.
+- Pas de changement d'heure : au Maroc, le passage à GMT pendant le Ramadan n'est pas simulé.
+- La période d'apprentissage (2024 → juin 2025) ne contient pas de panne de bâtiment : c'est une hypothèse forte, discutée dans les limites.
+
+## Environnement testé
+
+Python 3.12 et 3.13 ; pandas 2.2 à 3.0 ; scikit-learn 1.5 à 1.9. Les résultats sont identiques aux arrondis près.
