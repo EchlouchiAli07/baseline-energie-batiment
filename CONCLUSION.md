@@ -39,6 +39,9 @@ Le modèle hybride réduit l'erreur de 9 %. L'écart est **statistiquement signi
 3. **Mesurer des économies.** Après une action (rénovation, nouvelle programmation), on compare la consommation réelle à ce que le modèle prévoit pour le bâtiment « d'avant ». Le faible biais rend cette comparaison fiable sur des cumuls mensuels.
 4. **Expliquer le bâtiment.** La partie physique du modèle hybride se lit en kWh : environ 10 kWh par degré de chauffage, 11 kWh par degré de climatisation, et davantage aux fortes chaleurs, quand la clim perd du rendement. Un gestionnaire peut discuter chaque chiffre.
 5. **Démarrer vite sur un nouveau bâtiment.** Avec 6 mois d'historique, le modèle hybride est déjà plus précis que le gradient boosting avec 18 mois.
+6. **Donner une marge d'erreur.** Chaque prévision horaire est accompagnée d'un intervalle à 90 % qui contient réellement la consommation 9 heures sur 10, de jour comme de nuit et en toute saison (prédiction conforme adaptative).
+7. **Repérer les petites dérives.** Une carte de contrôle CUSUM, réglée pour ne pas faire plus de fausses alertes que la règle simple, détecte 86 % des surconsommations persistantes de +4 % (un équipement resté allumé), contre 14 % pour la règle simple, et signale les grosses pannes dès le 1er jour.
+8. **Prévoir le lendemain.** Un second modèle, qui utilise la météo prévue et la consommation des jours précédents, prévoit la consommation du lendemain avec environ 5 % d'erreur sur l'énergie du jour : utile pour acheter l'énergie ou anticiper un pic de puissance.
 
 ## Ses limites
 
@@ -48,11 +51,11 @@ Le modèle hybride réduit l'erreur de 9 %. L'écart est **statistiquement signi
 - **Historique supposé sain.** Si une panne était présente dans les données d'apprentissage sans être repérée, le modèle la considérerait comme normale.
 - **Régimes rares peu évalués.** Le Ramadan est absent de la période de test. Il est bien prédit sur la période de validation (mars 2025), mais sur un seul mois.
 - **Données simulées.** Les relations suivent un modèle physique simplifié (voir le README). Sur un vrai bâtiment, il faudrait d'autres variables (humidité, consignes réelles, sous-comptages) et un nettoyage plus lourd.
-- **Pas de prévision de demain.** Le modèle utilise l'occupation et la météo *mesurées*. Pour prévoir la consommation du lendemain, il faudrait les prévoir elles aussi, avec une erreur plus grande.
+- **Deux modèles pour deux usages.** Le modèle de surveillance utilise l'occupation et la météo *mesurées*, et jamais la consommation passée. La prévision du lendemain est un modèle séparé, moins précis (6,1 kWh/h au lieu de 4,4) à cause de l'incertitude de la météo, et qui ne doit pas servir à détecter les pannes : il en absorbe environ un quart.
 
 ## Pistes d'amélioration
 
 1. **Contrôle du domaine de validité** : chaque alerte est qualifiée de « hors domaine » quand la température sort de la plage d'apprentissage.
-2. **Intervalles de prédiction** (régression quantile, prédiction conforme) plutôt qu'un seuil fixe, pour adapter la tolérance aux heures plus incertaines.
-3. **Ré-entraînement glissant** sur les 12 à 24 derniers mois, en excluant les périodes signalées comme anormales.
+2. **Ré-entraînement glissant** sur les 12 à 24 derniers mois, en excluant les périodes signalées comme anormales.
+3. **Prévisions météo réelles** archivées, pour remplacer les prévisions simulées.
 4. **Validation sur un vrai bâtiment**, par exemple avec les données publiques *Building Data Genome 2*.

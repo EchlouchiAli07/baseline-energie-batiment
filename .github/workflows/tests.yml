@@ -1,0 +1,27 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt
+      - name: Tests unitaires (dont l'absence de fuite du futur)
+        run: pytest
+      - name: Exécution des notebooks rapides
+        run: |
+          for nb in notebook.ipynb notebook_incertitude_detection.ipynb notebook_prevision_j1.ipynb; do
+            jupyter nbconvert --to notebook --execute "$nb" --output-dir /tmp/notebooks_executes
+          done

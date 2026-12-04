@@ -2,7 +2,18 @@
 
 Exercice technique Machine Learning, Luseo Group · Ali Echlouchi
 
-Prédire la consommation électrique **horaire** d'un immeuble de bureaux à Fès, à partir de la météo, de l'occupation et du calendrier. On analyse ensuite les erreurs du modèle et on l'utilise pour **détecter des dérives** (pannes, erreurs de programmation). Un second notebook compare des **modèles avancés** avec le même protocole.
+![Tests](https://github.com/EchlouchiAli07/baseline-energie-batiment/actions/workflows/tests.yml/badge.svg)
+
+Prédire la consommation électrique **horaire** d'un immeuble de bureaux à Fès, à partir de la météo, de l'occupation et du calendrier. On analyse ensuite les erreurs du modèle et on l'utilise pour **détecter des dérives** (pannes, erreurs de programmation).
+
+Le projet compte quatre notebooks, tous avec le même protocole (découpage chronologique, test utilisé une seule fois) :
+
+| Notebook | Question |
+|---|---|
+| `notebook.ipynb` | Quel modèle de référence, comment le valider, où se trompe-t-il, comment détecter les dérives ? |
+| `notebook_modeles_avances.ipynb` | Des modèles plus avancés font-ils mieux ? (forêt aléatoire, LightGBM, XGBoost, Optuna, réseau de neurones, modèle hybride, ensembles) |
+| `notebook_incertitude_detection.ipynb` | Avec quelle marge d'erreur ? Comment détecter les petites dérives ? Pourquoi le modèle attend-il cette valeur ? (prédiction conforme, CUSUM, EWMA, Isolation Forest, SHAP) |
+| `notebook_prevision_j1.ipynb` | Peut-on prévoir la consommation du lendemain ? (entrées prévues, retards de consommation) |
 
 ## Résultats en bref
 
@@ -20,7 +31,10 @@ Test sur les 6 derniers mois (juillet → décembre 2025), utilisé une seule fo
 
 - Les modèles avancés battent la référence de façon **significative** (bootstrap par journées), et le gain se confirme sur **5 autres jeux de données**.
 - Le modèle **hybride** corrige la principale limite du gradient boosting, qui **plafonne** aux températures jamais vues : la canicule ne déclenche plus de fausse alerte.
-- La panne de climatisation et l'erreur de programmation sont détectées à la fin de leur 2e jour, avec une règle qui n'utilise que le passé.
+- **Intervalles de prédiction à 90 %** réellement à 90 %, de jour comme de nuit et chaque mois, grâce à la prédiction conforme adaptative.
+- **Détection** : à taux de fausses alertes égal, la carte **CUSUM** signale les pannes de 2025 dès le 1er jour et détecte 86 % des surconsommations de +4 %, contre 14 % pour une règle de seuil.
+- **Explicabilité** : chaque prédiction se décompose exactement en contributions en kWh (physique + valeurs SHAP).
+- **Prévision du lendemain** : 6,1 kWh/h d'erreur horaire (≈ 5 % sur l'énergie du jour), 2,5 fois mieux qu'une prévision naïve ; la météo coûte presque toute l'erreur.
 
 ## Contenu
 
@@ -28,9 +42,12 @@ Test sur les 6 derniers mois (juillet → décembre 2025), utilisé une seule fo
 |---|---|
 | `notebook.ipynb` | Notebook principal, exécuté : problème, nettoyage, exploration, 3 modèles, validation, analyse des erreurs, détection de dérives, robustesse |
 | `notebook_modeles_avances.ipynb` | Modèles avancés, exécuté : plancher d'erreur, variables physiques, forêt aléatoire, LightGBM et XGBoost (Optuna), réseau de neurones, modèle hybride, ensembles, tests statistiques |
+| `notebook_incertitude_detection.ipynb` | Intervalles de prédiction (conforme simple, par régime, adaptatif ; régression quantile, CQR), détection (CUSUM, EWMA, Isolation Forest) comparée à taux de fausses alertes égal, explicabilité (SHAP) |
+| `notebook_prevision_j1.ipynb` | Prévision du lendemain : prévisions météo simulées, occupation prévue, retards de consommation, références naïves |
 | `CONCLUSION.md` | Page de conclusion : usages concrets et limites, pour un lecteur non technique |
 | `energie/` | Code partagé par les deux notebooks (données, variables, évaluation, modèles, détection) |
-| `tests/` | Tests automatiques (`pytest`), dont l'absence de fuite d'information du futur |
+| `tests/` | 29 tests automatiques (`pytest`), dont l'absence de fuite d'information du futur |
+| `.github/workflows/tests.yml` | Intégration continue : tests et exécution des notebooks rapides à chaque envoi sur GitHub |
 | `generate_data.py` | Script de génération des données simulées |
 | `data/building_energy.csv` | Données « vues par l'exploitant », avec défauts de capteurs |
 | `data/ground_truth.csv` | Vérité cachée, utilisée **uniquement** pour vérifier, jamais pour apprendre |
@@ -45,13 +62,13 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python generate_data.py           # régénère data/ (graine 42 par défaut ; les CSV fournis sont identiques)
-pytest                            # 21 tests, environ 10 s
-jupyter notebook                  # ouvrir notebook.ipynb, puis notebook_modeles_avances.ipynb
+pytest                            # 29 tests, environ 10 s
+jupyter notebook                  # ouvrir les notebooks dans l'ordre du tableau ci-dessus
 ```
 
 Options du générateur : `--seed`, `--bruit` (bruit de mesure relatif), `--sans-anomalies` (jeu propre, pour tester le pipeline).
 
-Durée d'exécution : environ 1 minute pour le notebook principal ; environ 10 minutes pour le notebook des modèles avancés (6 minutes avec `REGLER = False`, qui relit les hyperparamètres de `resultats/hyperparametres.json` au lieu de relancer Optuna).
+Durée d'exécution : environ 1 minute pour le notebook principal ; environ 10 minutes pour le notebook des modèles avancés (6 minutes avec `REGLER = False`, qui relit les hyperparamètres de `resultats/hyperparametres.json` au lieu de relancer Optuna) ; moins d'une minute pour chacun des deux derniers, qui relisent ces hyperparamètres.
 
 ## Démarche du notebook principal
 
@@ -74,6 +91,19 @@ Durée d'exécution : environ 1 minute pour le notebook principal ; environ 10 m
 3. **Modèles** : forêt aléatoire ; LightGBM et XGBoost réglés par **optimisation bayésienne** (Optuna) ; **réseau de neurones** (moyenne de 5 réseaux, car le score dépend de la graine) ; **modèle hybride** (régression physique + LightGBM sur le résidu) ; ensembles.
 4. **Évaluation** : validation temporelle, test unique, intervalles de confiance par **bootstrap par journées**, extrapolation au-delà de 40 °C, effet sur la détection, courbe d'apprentissage, robustesse sur 5 autres jeux.
 5. **Choix** : l'hybride, aussi précis que les meilleurs, interprétable (coefficients en kWh par °C), utilisable avec 6 mois d'historique, et le seul à bien extrapoler parmi les modèles rapides.
+
+## Démarche du notebook incertitude, détection et explicabilité
+
+1. **Intervalles de prédiction** : la prédiction conforme simple atteint 89 % en moyenne mais seulement 74 % en journée ; la calibration par régime (jour/nuit) corrige cela mais tombe à 77 % en juillet (changement de distribution) ; la régression quantile corrigée (CQR) tient la couverture avec des intervalles larges ; la **prédiction conforme adaptative en ligne (ACI)** tient 90 % chaque mois avec des intervalles 30 % plus étroits.
+2. **Détection** : 5 détecteurs (règle de seuil avec et sans persistance, CUSUM, EWMA, Isolation Forest) réglés au **même taux de fausses alertes** sur la validation, puis comparés sur les pannes réelles et sur des **défauts injectés** de taille croissante. La CUSUM est la plus sensible aux petites dérives persistantes.
+3. **Explicabilité** : décomposition exacte de chaque prédiction de l'hybride (contributions linéaires de la partie physique + valeurs SHAP du correctif, calculées par TreeSHAP) ; importance globale, effet de la température, explication d'une alerte en cascade.
+
+## Démarche du notebook de prévision J+1
+
+1. **Entrées prévues** : prévision météo simulée (erreur moyenne ≈ 1,2 °C), occupation prévue depuis le calendrier ; les modèles apprennent sur ces prévisions archivées.
+2. **Retards de consommation** (veille, semaine précédente, moyennes), connus à minuit : permis pour prévoir, alors qu'ils sont exclus du modèle de surveillance.
+3. **Modèles** : références naïves, LightGBM et hybride, avec et sans retards ; erreur horaire, sur l'énergie du jour et sur le pic du jour.
+4. **Analyse** : la météo coûte presque toute l'erreur (≈ 1,9 kWh/h par degré d'erreur de prévision) ; les retards absorbent environ un quart d'une panne, ce qui justifie de les exclure du modèle de surveillance.
 
 ## Hypothèses de génération des données
 
