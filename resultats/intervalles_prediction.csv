@@ -1,0 +1,6 @@
+,couverture,largeur moyenne (kWh),couverture du pire mois,couverture jour (CVC occupé),couverture nuit et week-end
+1. conforme simple,0.886,18.2571,0.8124,0.7425,0.9804
+2. conforme par régime,0.8806,17.7202,0.7682,0.8742,0.8849
+3a. régression quantile,0.8752,28.4184,0.8466,0.8787,0.8729
+3b. CQR,0.9182,30.2501,0.8926,0.9105,0.9232
+4. conforme adaptatif (ACI),0.9133,20.4997,0.8962,0.9163,0.9113

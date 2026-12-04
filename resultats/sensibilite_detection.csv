@@ -1,0 +1,36 @@
+méthode,surplus (kWh/h),taux de détection,délai médian (jours)
+règle 3σ + persistance (notebooks 1-2),0,0.0,
+règle 3σ + persistance (notebooks 1-2),1,0.143,6.5
+règle 3σ + persistance (notebooks 1-2),2,0.143,6.5
+règle 3σ + persistance (notebooks 1-2),3,0.143,6.5
+règle 3σ + persistance (notebooks 1-2),4,0.429,7.0
+règle 3σ + persistance (notebooks 1-2),6,0.857,4.0
+règle 3σ + persistance (notebooks 1-2),10,1.0,2.0
+règle sans persistance,0,0.0,
+règle sans persistance,1,0.0,
+règle sans persistance,2,0.0,
+règle sans persistance,3,0.143,5.5
+règle sans persistance,4,0.429,6.0
+règle sans persistance,6,0.714,5.5
+règle sans persistance,10,1.0,1.0
+"CUSUM (k = 0,5)",0,0.0,
+"CUSUM (k = 0,5)",1,0.143,12.0
+"CUSUM (k = 0,5)",2,0.429,9.0
+"CUSUM (k = 0,5)",3,0.857,8.0
+"CUSUM (k = 0,5)",4,0.929,5.0
+"CUSUM (k = 0,5)",6,1.0,4.0
+"CUSUM (k = 0,5)",10,1.0,2.5
+"EWMA (λ = 0,3)",0,0.0,
+"EWMA (λ = 0,3)",1,0.143,7.5
+"EWMA (λ = 0,3)",2,0.143,6.5
+"EWMA (λ = 0,3)",3,0.5,8.0
+"EWMA (λ = 0,3)",4,0.857,6.5
+"EWMA (λ = 0,3)",6,0.929,3.0
+"EWMA (λ = 0,3)",10,1.0,2.0
+Isolation Forest,0,0.0,
+Isolation Forest,1,0.0,
+Isolation Forest,2,0.0,
+Isolation Forest,3,0.0,
+Isolation Forest,4,0.0,
+Isolation Forest,6,0.0,
+Isolation Forest,10,0.143,5.5
