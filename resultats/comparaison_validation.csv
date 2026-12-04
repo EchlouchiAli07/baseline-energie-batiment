@@ -1,11 +1,11 @@
 ,MAE (kWh),pli 1 (janv.-mars 2025),pli 2 (avr.-juin 2025),CV(RMSE) %,NMBE %,temps par pli (s),gain vs notebook principal,part de l'écart au plancher comblée
-Ensemble B : hybride + réseaux + LightGBM,4.347,4.692,4.003,8.163,-0.038,12.508,0.095,0.534
-Réseau de neurones (moyenne de 5),4.376,4.691,4.061,8.201,0.236,12.839,0.089,0.501
-Ensemble A : hybride + réseaux,4.377,4.71,4.043,8.192,0.015,11.483,0.089,0.5
-LightGBM (Optuna),4.464,4.799,4.13,8.469,-0.144,0.464,0.071,0.397
-XGBoost (Optuna),4.483,4.841,4.125,8.472,-0.204,1.133,0.067,0.375
-Hybride : physique + LightGBM,4.522,4.888,4.157,8.47,-0.205,0.611,0.059,0.329
-Forêt aléatoire,4.589,4.92,4.259,8.738,0.012,2.578,0.045,0.251
-Gradient boosting + variables enrichies,4.627,5.065,4.189,8.693,-0.358,0.588,0.037,0.207
-Gradient boosting (notebook principal),4.804,5.233,4.374,8.991,-0.294,0.597,0.0,0.0
-Régression physique enrichie,5.193,5.374,5.012,9.927,-0.089,0.053,-0.081,-0.455
+Ensemble B : hybride + réseaux + LightGBM,4.347,4.692,4.003,8.163,-0.038,13.94,0.095,0.534
+Réseau de neurones (moyenne de 5),4.376,4.691,4.061,8.201,0.236,13.98,0.089,0.501
+Ensemble A : hybride + réseaux,4.377,4.71,4.043,8.192,0.015,13.551,0.089,0.5
+LightGBM (Optuna),4.464,4.799,4.13,8.469,-0.144,0.526,0.071,0.397
+XGBoost (Optuna),4.483,4.841,4.125,8.472,-0.204,1.144,0.067,0.375
+Hybride : physique + LightGBM,4.522,4.888,4.157,8.47,-0.205,0.603,0.059,0.329
+Forêt aléatoire,4.589,4.92,4.259,8.738,0.012,2.925,0.045,0.251
+Gradient boosting + variables enrichies,4.627,5.065,4.189,8.693,-0.358,0.625,0.037,0.207
+Gradient boosting (notebook principal),4.804,5.233,4.374,8.991,-0.294,0.591,0.0,0.0
+Régression physique enrichie,5.193,5.374,5.012,9.927,-0.089,0.055,-0.081,-0.455
