@@ -1,0 +1,8 @@
+,"MAE horaire, tout le test","MAE horaire, heures normales",erreur sur l'énergie du jour (kWh),erreur sur le pic du jour (kWh)
+"hybride, entrées mesurées (météo et occupation parfaites)",6.0,4.432,72.724,7.007
+"LightGBM, entrées prévues + retards",7.563,6.079,98.412,10.205
+"hybride, entrées prévues + retards",7.464,6.079,100.415,10.362
+"hybride, entrées prévues",8.035,6.228,108.163,11.096
+"LightGBM, entrées prévues",8.346,6.272,108.241,11.715
+naïf : même heure il y a 7 jours,17.286,15.473,321.851,31.69
+naïf : même heure la veille,20.453,18.85,374.986,45.383
